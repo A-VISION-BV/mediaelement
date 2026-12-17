@@ -4,11 +4,37 @@ import { readFileSync, readdirSync } from 'fs';
 import autoprefixer from 'autoprefixer';
 import cssnano from 'cssnano';
 
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
 // Read header for banner injection
 const header = readFileSync('./src/js/header.js', 'utf8');
 
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production';
+  
+  
+  const debugPlugin = {
+	name: 'report-bundled-modules',
+
+	generateBundle(options, bundle) {
+		for (const [fileName, output] of Object.entries(bundle)) {
+		if (output.type === 'chunk') {
+			console.log(`\nBundle: ${fileName}`);
+			console.log(`Modules: ${Object.keys(output.modules).length}`);
+			console.log(
+			Object.keys(output.modules)
+				.filter(id => id.includes('node_modules'))
+				.map(id => id.split('node_modules/').pop())
+				.join('\n')
+			);
+		}
+		}
+	}
+	}
   
   return {
     // Build configuration
@@ -18,15 +44,18 @@ export default defineConfig(({ mode }) => {
       
       // Multiple entry points
       rollupOptions: {
+	  	treeshake: false,
+		preserveEntrySignatures: false,
+		
         input: {
-          'mediaelement': resolve(__dirname, 'src/js/utils/polyfill.js'),
-          'mediaelement-and-player': resolve(__dirname, 'src/js/player.js'),
-          'renderers/dailymotion': resolve(__dirname, 'src/js/renderers/dailymotion.js'),
-          'renderers/facebook': resolve(__dirname, 'src/js/renderers/facebook.js'),
-          'renderers/soundcloud': resolve(__dirname, 'src/js/renderers/soundcloud.js'),
-          'renderers/twitch': resolve(__dirname, 'src/js/renderers/twitch.js'),
-          'renderers/youtube': resolve(__dirname, 'src/js/renderers/youtube.js'),
-          'renderers/vimeo': resolve(__dirname, 'src/js/renderers/vimeo.js')
+          'mediaelement': resolve(__dirname, 'src/js/build/mediaelement-entry.js'),
+          'mediaelement-and-player': resolve(__dirname, 'src/js/build/player-entry.js'),
+          'renderers/dailymotion':   resolve(__dirname, 'src/js/renderers/dailymotion.js'),
+          'renderers/facebook':      resolve(__dirname, 'src/js/renderers/facebook.js'),
+          'renderers/soundcloud':    resolve(__dirname, 'src/js/renderers/soundcloud.js'),
+          'renderers/twitch':        resolve(__dirname, 'src/js/renderers/twitch.js'),
+          'renderers/youtube':       resolve(__dirname, 'src/js/renderers/youtube.js'),
+          'renderers/vimeo':         resolve(__dirname, 'src/js/renderers/vimeo.js')
         },
         output: {
           // Remove hash from filenames for consistency with Grunt
@@ -73,6 +102,8 @@ export default defineConfig(({ mode }) => {
     
     // Plugin configuration
     plugins: [
+	  debugPlugin,
+	  
       // Custom plugin to handle CSS files like Grunt did
       {
         name: 'css-processing',
